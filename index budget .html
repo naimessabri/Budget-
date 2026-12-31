@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0f1420"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="color-scheme" content="dark">
+<title>Budget bimensuel</title>
+<meta name="claude:search" content="Application mobile de suivi de budget bimensuel en français. On ajoute des dépenses et des entrées, on voit les avoirs, le taux d'épargne, une jauge vers un objectif d'épargne de 15 000 € et des alertes de plafond par catégorie. Thème sombre, cartes et barres de progression.">
+<style>
+:root{--bg:#0f1420;--card:#1a2233;--tx:#e8ecf4;--mu:#8b97ad;--ok:#3ecf8e;--wa:#f5b942;--ko:#ff6b6b;--ac:#5b9dff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,sans-serif;padding:12px 12px 90px;max-width:520px;margin-inline:auto}
+h1{font-size:20px;margin:6px 0 2px}h2{font-size:14px;color:var(--mu);text-transform:uppercase;letter-spacing:.05em;margin:0 0 8px}
+.sub{color:var(--mu);font-size:13px;margin-bottom:12px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:5px 0}
+.big{font-size:28px;font-weight:700}.mu{color:var(--mu)}.ok{color:var(--ok)}.wa{color:var(--wa)}.ko{color:var(--ko)}
+.bar{height:10px;background:#2a3550;border-radius:6px;overflow:hidden;margin:4px 0}
+.bar>i{display:block;height:100%;background:var(--ac)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.alert{padding:8px 10px;border-radius:10px;margin-bottom:6px;font-size:14px;background:#222b40}
+.alert.h{border-left:4px solid var(--ko)}.alert.m{border-left:4px solid var(--wa)}.alert.b{border-left:4px solid var(--ok)}
+input,select,button{font:inherit;border-radius:10px;border:1px solid #2f3b57;background:#121a2b;color:var(--tx);color:var(--tx);padding:10px;width:100%}
+button{background:var(--ac);border:0;font-weight:600;color:#fff}
+button.s{background:#2a3550;color:#e8ecf4;width:auto;padding:4px 10px;font-size:13px}
+form{display:grid;gap:8px}
+.tx{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #263250;font-size:14px}
+.tx small{color:var(--mu);display:block}
+nav{padding-bottom:calc(8px + env(safe-area-inset-bottom));position:fixed;bottom:0;left:0;right:0;background:#111827;border-top:1px solid #263250;display:flex;justify-content:center;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+nav button{background:#1f2a44;color:#e8ecf4;flex:1;max-width:160px}nav button.on{background:var(--ac);color:#fff}
+.hid{display:none}
+</style>
+<link rel="manifest" href="manifest.json"></head>
+<body><button id="bell" aria-label="Notifications" style="position:fixed;top:calc(8px + env(safe-area-inset-top));right:10px;z-index:9;width:40px;height:40px;border-radius:20px;border:0;background:#2a3550;color:#fff;font-size:18px">🔔</button>
+<h1>Budget bimensuel</h1>
+<div class="sub">Revue du <span id="per"></span></div>
+<main id="v-dash">
+<div class="card"><h2>Avoirs</h2>
+<div class="big" id="tot"></div>
+<div class="row"><span class="mu">Compte courant</span><b id="cc"></b></div>
+<div class="row"><span class="mu">Livret A</span><b id="la"></b></div>
+<div class="row"><span class="mu">Avance à récupérer</span><b id="av"></b></div></div>
+<div class="card"><h2>Objectif Malaisie</h2>
+<div class="row"><b id="pct"></b><span class="mu" id="rst"></span></div>
+<div class="bar"><i id="gb"></i></div>
+<div class="mu" style="font-size:13px" id="eta"></div></div>
+<div class="card"><h2>Période</h2>
+<div class="grid"><div><div class="mu">Entrées</div><b id="en"></b></div><div><div class="mu">Dépenses</div><b id="de"></b></div>
+<div><div class="mu">Épargne placée</div><b id="ep"></b></div><div><div class="mu">Taux d'épargne</div><b id="tx"></b></div></div>
+<div class="mu" style="margin-top:8px;font-size:13px" id="moy"></div></div>
+<div class="card"><h2>Alertes</h2><div id="al"></div></div>
+<div class="card"><h2>À faire</h2><div id="todo"></div></div>
+<div class="card"><h2>Dépenses par catégorie</h2><div id="cats"></div></div>
+</main>
+<main id="v-add" class="hid">
+<div class="card"><h2>Nouvelle opération</h2>
+<form id="f">
+<select id="type"><option value="dep">Dépense</option><option value="ent">Entrée</option><option value="epa">Épargne vers Livret A</option></select>
+<input id="lib" placeholder="Libellé (ex. Lidl)" required>
+<input id="mt" type="number" step="any" min="0" inputmode="decimal" placeholder="Montant €" required>
+<select id="cat"></select>
+<input id="dt" type="date">
+<button>Ajouter</button></form></div>
+<div class="card"><h2>Plafonds mensuels</h2>
+<form id="pf"><select id="pc"></select><input id="pm" type="number" min="0" inputmode="decimal" placeholder="Plafond €/mois (vide = aucun)"><button>Enregistrer</button></form></div>
+</main>
+<main id="v-his" class="hid"><div class="card"><h2>Opérations</h2><div id="list"></div></div>
+<div class="card"><h2>Soldes de départ</h2><form id="sf">
+<input id="s1" type="number" step="any" placeholder="Compte courant"><input id="s2" type="number" step="any" placeholder="Livret A"><input id="s3" type="number" step="any" placeholder="Objectif épargne"><button>Mettre à jour</button></form>
+<div class="grid" style="margin-top:10px"><button class="s" id="ex">Copier la sauvegarde</button><button class="s" id="im">Restaurer</button></div><textarea id="bk" rows="3" placeholder="Sauvegarde JSON ici" style="margin-top:8px;width:100%;border-radius:10px;border:1px solid #2f3b57;background:#121a2b;color:#e8ecf4;padding:8px"></textarea>
+<button class="s" id="rs" style="margin-top:10px">Réinitialiser aux données de démo</button></div></main>
+<nav><button class="on" data-v="dash">Bilan</button><button data-v="add">Ajouter</button><button data-v="his">Historique</button></nav>
+<script>
+const CATS=["Courses & Alimentation","Transports & Voiture","Shopping & Mode","Fast-food / Snacks / Cafés","Loisirs & Sorties","Sport & Santé","Aquariophilie / Animaux","Beauté / Soins","Exceptionnel"];
+const E=n=>n.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
+const D=(d,l,c,m)=>({d,l,c,m,t:"dep"});
+const SEED={start:"2027-01-01",end:"2027-01-15",cc:1500,la:3000,goal:15000,adv:0,caps:{"Fast-food / Snacks / Cafés":40},todo:[{l:"Exemple : vérifier un abonnement",ok:false},{l:"Exemple : virer vers le Livret A",ok:false}],
+ops:[{d:"2027-01-02",l:"Salaire (démo)",c:"Salaire",m:1500,t:"ent"},{d:"2027-01-03",l:"Virement Livret A (démo)",c:"Épargne",m:500,t:"epa"},D("2027-01-04","Courses (démo)","Courses & Alimentation",45),D("2027-01-06","Snack (démo)","Fast-food / Snacks / Cafés",12),D("2027-01-08","Transport (démo)","Transports & Voiture",40)]};
+let S;const K="budget-demo-v1";
+try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!S)S=JSON.parse(JSON.stringify(SEED));if(!S.todo)S.todo=JSON.parse(JSON.stringify(SEED.todo));
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const $=i=>document.getElementById(i);
+function toast(m,bad){let t=$("toast");if(!t){t=document.createElement("div");t.id="toast";t.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:20;padding:12px 14px;border-radius:12px;font-weight:600;text-align:center;color:#fff;max-width:496px;margin:auto";document.body.appendChild(t)}t.style.background=bad?"#c0392b":"#1f8a5b";t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",2800)}
+const fd=d=>new Date(d+"T12:00").toLocaleDateString("fr-FR");
+["cat","pc"].forEach(id=>$(id).innerHTML=CATS.map(c=>`<option>${c}</option>`).join(""));
+function render(){
+ const ops=S.ops,sum=f=>ops.filter(f).reduce((a,o)=>a+o.m,0);
+ const en=sum(o=>o.t=="ent"),de=sum(o=>o.t=="dep"),ep=sum(o=>o.t=="epa");
+ const days=Math.max(1,Math.round((new Date(S.end)-new Date(S.start))/864e5)+1);
+ $("per").textContent=fd(S.start)+" au "+fd(S.end)+" ("+days+" j)";
+ $("cc").textContent=E(S.cc);$("la").textContent=E(S.la);$("av").textContent=E(S.adv);
+ $("tot").textContent=E(S.cc+S.la);
+ const p=Math.min(100,S.la/S.goal*100);
+ $("pct").textContent=p.toFixed(1).replace(".",",")+" %";$("rst").textContent="Reste "+E(Math.max(0,S.goal-S.la));
+ $("gb").style.width=p+"%";
+ const mens=ep/days*30;
+ $("eta").textContent=mens>0?"Au rythme de "+E(mens)+"/mois : environ "+Math.ceil(Math.max(0,S.goal-S.la)/mens)+" mois.":"Aucune épargne sur la période.";
+ $("en").textContent=E(en);$("de").textContent=E(de);$("ep").textContent=E(ep);
+ $("tx").textContent=en?(ep/en*100).toFixed(1).replace(".",",")+" %":"—";
+ $("moy").textContent="Moyenne : "+E(de/days)+" par jour";
+ const by={};ops.filter(o=>o.t=="dep").forEach(o=>by[o.c]=(by[o.c]||0)+o.m);
+ const als=[];
+ Object.entries(S.caps).forEach(([c,cap])=>{const v=(by[c]||0)/days*30;if(v>cap)als.push(["h",c+" : "+E(v)+"/mois estimé, plafond "+E(cap)])});
+ if(S.cc>3000)als.push(["m","Trésorerie dormante : "+E(S.cc)+" sur le compte courant. Pense à basculer vers le Livret A."]);
+  $("al").innerHTML=als.map(a=>`<div class="alert ${a[0]}">${a[1]}</div>`).join("");
+ $("todo").innerHTML=S.todo.map((t,i)=>`<label class="row" style="align-items:center"><span style="${t.ok?'text-decoration:line-through;color:var(--mu)':''}">${t.l}</span><input type="checkbox" style="width:24px" data-todo="${i}" ${t.ok?'checked':''}></label>`).join("");
+ $("cats").innerHTML=Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="row"><span>${c}</span><b>${E(v)}</b></div><div class="bar"><i style="width:${v/de*100}%"></i></div>`).join("");
+ $("list").innerHTML=[...ops].map((o,i)=>[o,i]).sort((a,b)=>b[0].d.localeCompare(a[0].d)).map(([o,i])=>`<div class="tx"><div>${o.l}<small>${fd(o.d)} · ${o.c}</small></div><div class="${o.t=="dep"?"ko":"ok"}">${o.t=="dep"?"−":"+"}${E(o.m)} <button class="s" data-del="${i}">×</button></div></div>`).join("");
+ $("s1").value=+S.cc.toFixed(2);$("s2").value=+S.la.toFixed(2);$("s3").value=+S.goal.toFixed(2);
+}
+$("f").onsubmit=e=>{e.preventDefault();const t=$("type").value;
+ S.ops.push({d:$("dt").value||new Date().toISOString().slice(0,10),l:$("lib").value,c:t=="dep"?$("cat").value:t=="ent"?"Entrée":"Épargne",m:parseFloat($("mt").value),t});
+ const m=parseFloat($("mt").value);
+ if(t=="dep")S.cc-=m;if(t=="ent")S.cc+=m;if(t=="epa"){S.cc-=m;S.la+=m}
+ const d=$("dt").value;if(d&&d>S.end)S.end=d;
+ save();e.target.reset();render();show("dash")};
+$("pf").onsubmit=e=>{e.preventDefault();const v=parseFloat($("pm").value);if(v>0)S.caps[$("pc").value]=v;else delete S.caps[$("pc").value];save();render();e.target.reset()};
+$("sf").onsubmit=e=>{e.preventDefault();S.cc=parseFloat($("s1").value)||0;S.la=parseFloat($("s2").value)||0;S.goal=parseFloat($("s3").value)||15000;save();render();toast("Soldes mis à jour ✓")};
+document.addEventListener("change",e=>{const i=e.target.dataset.todo;if(i===undefined)return;S.todo[i].ok=e.target.checked;save();render()});
+$("ex").onclick=()=>{$("bk").value=JSON.stringify(S);$("bk").select();try{navigator.clipboard.writeText($("bk").value).then(()=>toast("Sauvegarde copiée ✓"),()=>toast("Texte affiché : copie-le à la main"))}catch(e){toast("Texte affiché : copie-le à la main")}};
+$("im").onclick=()=>{const v=$("bk").value.trim();if(!v){toast("Colle d'abord la sauvegarde dans la case",1);return}try{const j=JSON.parse(v);if(j.ops&&j.goal){if(!j.caps)j.caps={};if(!j.todo)j.todo=[];S=j;save();render();toast("Données restaurées ✓");show("dash")}else toast("Sauvegarde incomplète (ops ou objectif manquant)",1)}catch(e){toast("Texte invalide : colle tout le JSON, de { jusqu'à }",1)}};
+$("rs").onclick=()=>{S=JSON.parse(JSON.stringify(SEED));save();render();toast("Données de démo remises")};
+$("list").onclick=e=>{const i=e.target.dataset.del;if(i===undefined)return;const o=S.ops[i];
+ if(o.t=="dep")S.cc+=o.m;if(o.t=="ent")S.cc-=o.m;if(o.t=="epa"){S.cc+=o.m;S.la-=o.m}
+ S.ops.splice(i,1);save();render()};
+function show(v){["dash","add","his"].forEach(x=>$("v-"+x).classList.toggle("hid",x!=v));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v==v))}
+document.querySelector("nav").onclick=e=>{if(e.target.dataset.v)show(e.target.dataset.v)};
+render();
+
+// --- Notifications (locales) : elles partent quand l'app est ouverte ---
+function ping(t,b){try{if(Notification.permission!=='granted')return;const k='lastping:'+t+new Date().toISOString().slice(0,10);if(localStorage.getItem(k))return;localStorage.setItem(k,1);navigator.serviceWorker.getRegistration().then(r=>r?r.showNotification(t,{body:b}):new Notification(t,{body:b}))}catch(e){}}
+function dueCheck(){if(S.cc>3000)ping('Budget','Trésorerie dormante sur le compte courant.');const fc='Fast-food / Snacks / Cafés';if(S.caps[fc]){const v=S.ops.filter(o=>o.t=='dep'&&o.c==fc).reduce((a,o)=>a+o.m,0);if(v>S.caps[fc])ping('Budget','Plafond fast-food dépassé.')}}
+document.getElementById('bell').onclick=async()=>{try{const p=await Notification.requestPermission();if(p==='granted'){ping('Notifications activées','Tu seras prévenu à l\'ouverture de l\'app.');dueCheck()}}catch(e){}};
+try{navigator.serviceWorker.register('sw.js')}catch(e){}
+dueCheck();
+</script>
+</body>
+</html>
